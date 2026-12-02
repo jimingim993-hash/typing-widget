@@ -535,6 +535,28 @@ kbd {
   border: 1px solid var(--line);
   background: var(--card);
   box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.typebar:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.type-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+.type-input::placeholder {
+  color: var(--ink-3);
+  font-weight: 400;
 }
 .typebar-tag {
   font-size: 9.5px;

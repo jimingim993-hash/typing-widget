@@ -8,7 +8,7 @@
   const D = window.TW_DATA;
   const Sfx = window.TW_SFX;
   const DESKTOP = window.typingWidget || null;
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.0.1';
 
   const $ = function (id) { return document.getElementById(id); };
   const CH = function (t) { return Array.from(String(t)); };
@@ -132,25 +132,32 @@
   }
 
   /* ── 포커스 ──────────────────────────────────────── */
-  const ime = $('ime');
   let imeFocused = false;
   let composing = false;
   let composingText = '';
 
-  function focusTyping() {
-    if (document.activeElement === ime) return;
-    try { ime.focus({ preventScroll: true }); } catch (e) { ime.focus(); }
+  function currentInput() {
+    const v = currentView();
+    if (v === 'rain') return $('rainInput');
+    if (v === 'quote') return $('qInput');
+    if (v === 'major') return $('mInput');
+    return null;
   }
-  ime.addEventListener('focus', function () { imeFocused = true; updateHint(); });
-  ime.addEventListener('blur', function () { imeFocused = false; updateHint(); });
+
+  function focusTyping() {
+    if (modal.open || !$('sheet').hidden) return;
+    const inp = currentInput();
+    if (!inp || document.activeElement === inp) return;
+    try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
+  }
 
   function updateHint() {
     const view = currentView();
     const hint = $('sbHint');
     if (view === 'rain') {
-      hint.textContent = imeFocused ? 'Enter 또는 Space로 제거' : '클릭하면 바로 입력돼요';
+      hint.textContent = imeFocused ? 'Enter 또는 Space로 제거' : '입력칸을 클릭해 바로 쳐 보세요';
     } else if (view === 'quote' || view === 'major') {
-      hint.textContent = imeFocused ? '틀린 글자는 넘어가지 않아요' : '클릭하면 바로 입력돼요';
+      hint.textContent = imeFocused ? '틀린 글자는 빨갛게 표시돼요 (백스페이스 수정 가능)' : '입력칸을 클릭해 바로 쳐 보세요';
     } else {
       hint.textContent = '기록은 이 PC에만 저장돼요';
     }
@@ -280,6 +287,11 @@
     setMetric(c.cpm, 0);
     setMetric(c.acc, 100);
     $(c.time).textContent = '0.0';
+
+    const inp = kind === 'quote' ? $('qInput') : $('mInput');
+    if (inp) inp.value = '';
+    const box = $(c.typed);
+    if (box) box.textContent = '';
 
     if (kind === 'quote') {
       $(c.meta).textContent = item.source || '포근 문장';
@@ -494,118 +506,125 @@
     focusTyping();
   }
 
-  /* ── 입력 처리 (한글 IME) ────────────────────────── */
-  /* 규칙
-     1) 조합 중(compositionstart~end)에는 판정하지 않는다 — 'ㄱ','가','간'이 오타로 잡히지 않게.
-     2) 조합이 끝나면 확정된 문자열(e.data)만 글자별로 판정한다.
-     3) 조합을 거치지 않는 입력(붙여넣기·자동입력)은 input 이벤트의 값 차이로 받는다. */
-  let lastValue = '';
-  let lastInputCommit = null;
+    /* 문장 입력창 */
+    function handleSentenceInput(kind, inp, e) {
+      const s = sess[kind];
+      if (!s || s.done) return;
+      const typedVal = inp.value || '';
+      const target = s.target || '';
+      const targetChars = CH(target);
+      const typedChars = CH(typedVal);
 
-  ime.addEventListener('compositionstart', function () {
-    composing = true;
-    composingText = '';
-    const view = currentView();
-    if (view === 'quote' || view === 'major') {
-      showGhost(view);
-      renderTyped(view);
-    }
-  });
+      if (!s.startAt && typedVal.length > 0) s.startAt = now();
 
-  ime.addEventListener('compositionupdate', function (e) {
-    composingText = e.data || '';
-    const view = currentView();
-    if (view === 'quote' || view === 'major') {
-      if (!sess[view].ghost) showGhost(view);
-      else sess[view].ghost.textContent = composingText;
-      renderTyped(view);
-    } else if (view === 'rain') {
-      renderRainTyped();
-    }
-  });
+      let correctCount = 0;
+      let errorCount = 0;
 
-  ime.addEventListener('compositionend', function (e) {
-    composing = false;
-    const text = e.data || '';
-    composingText = '';
-    ime.value = '';
-    lastValue = '';
-    const view = currentView();
-    /* input 이벤트가 먼저 확정 글자를 처리했다면 두 번 넣지 않는다 */
-    const dup = lastInputCommit && now() - lastInputCommit.at < 90 && lastInputCommit.text === text;
-    lastInputCommit = null;
-    if (view === 'quote' || view === 'major') {
-      removeGhost(view);
-      if (text && !dup) for (const ch of CH(text)) judgeOne(view, ch);
-      renderTyped(view);
-    } else if (view === 'rain') {
-      if (text && !dup) for (const ch of CH(text)) commitRainChar(ch);
-      renderRainTyped();
-    }
-  });
+      for (let i = 0; i < targetChars.length; i++) {
+        const sp = s.spans[i];
+        if (!sp) continue;
+        sp.classList.remove('ok', 'wrong', 'cur');
+        if (i < typedChars.length) {
+          if (typedChars[i] === targetChars[i]) {
+            sp.classList.add('ok');
+            correctCount++;
+          } else {
+            sp.classList.add('wrong');
+            errorCount++;
+          }
+        } else if (i === typedChars.length) {
+          sp.classList.add('cur');
+        }
+      }
 
-  ime.addEventListener('input', function (e) {
-    if (composing || e.isComposing) return;
-    const v = ime.value || '';
-    if (v && v.length > lastValue.length && v.indexOf(lastValue) === 0) {
-      const added = v.slice(lastValue.length);
-      const view = currentView();
-      lastInputCommit = { text: added, at: now() };
-      if (view === 'quote' || view === 'major') {
-        for (const ch of CH(added)) judgeOne(view, ch);
-        renderTyped(view);
-      } else if (view === 'rain') {
-        for (const ch of CH(added)) commitRainChar(ch);
-        renderRainTyped();
+      s.pos = Math.min(typedChars.length, targetChars.length);
+      s.correct = correctCount;
+      s.errors = errorCount;
+      s.judged = typedChars.length;
+
+      if (e && e.inputType && e.inputType.indexOf('delete') === 0) {
+        Sfx.key();
+      } else if (typedChars.length > 0) {
+        const lastIdx = typedChars.length - 1;
+        if (lastIdx < targetChars.length && typedChars[lastIdx] === targetChars[lastIdx]) {
+          Sfx.key();
+        } else {
+          Sfx.bad();
+        }
+      }
+      bumpChars(1);
+      refreshLive(kind);
+      if (typedVal === target && !s.done) {
+        finishSentence(kind);
       }
     }
-    lastValue = '';
-    ime.value = '';
-  });
 
-  ime.addEventListener('keydown', function (e) {
-    if (e.isComposing || e.keyCode === 229 || composing) return; // IME가 처리
-    const view = currentView();
-
-    if (e.key === 'Escape') {
-      if (view === 'rain' && rain.running && !rain.over) { pauseRain(true); e.preventDefault(); }
-      return;
+    function bindSentenceInput(kind, id) {
+      const inp = $(id);
+      if (!inp) return;
+      inp.addEventListener('focus', function () { imeFocused = true; updateHint(); });
+      inp.addEventListener('blur', function () { imeFocused = false; updateHint(); });
+      inp.addEventListener('compositionstart', function () {
+        composing = true;
+        composingText = '';
+        showGhost(kind);
+      });
+      inp.addEventListener('compositionupdate', function (e) {
+        composingText = e.data || '';
+        if (!sess[kind].ghost) showGhost(kind);
+        else sess[kind].ghost.textContent = composingText;
+      });
+      inp.addEventListener('compositionend', function (e) {
+        composing = false;
+        composingText = '';
+        removeGhost(kind);
+        handleSentenceInput(kind, inp, e);
+      });
+      inp.addEventListener('input', function (e) {
+        if (composing || e.isComposing) return;
+        handleSentenceInput(kind, inp, e);
+      });
+      inp.addEventListener('keydown', function (e) {
+        if (e.isComposing || e.keyCode === 229 || composing) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (sess[kind].done || inp.value === sess[kind].target) nextSentence(kind);
+        }
+      });
     }
 
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (view === 'rain') {
-        if (rain.paused) resumeRain(); else submitRain();
-        return;
-      }
-      if (view === 'quote' || view === 'major') {
-        if (sess[view].done) nextSentence(view);
-      }
-      return;
-    }
+    bindSentenceInput('quote', 'qInput');
+    bindSentenceInput('major', 'mInput');
 
-    if (e.key === 'Backspace') {
-      e.preventDefault();
-      if (view === 'rain' && rain.buffer.length) {
-        rain.buffer = rain.buffer.slice(0, -1);
+    const rainInp = $('rainInput');
+    if (rainInp) {
+      rainInp.addEventListener('focus', function () { imeFocused = true; updateHint(); });
+      rainInp.addEventListener('blur', function () { imeFocused = false; updateHint(); });
+      rainInp.addEventListener('input', function () {
+        const v = rainInp.value || '';
+        rain.buffer = v.trim();
+        const rt = $('rainTyped');
+        if (rt) rt.textContent = v;
         updateWordHighlights();
-        renderRainTyped();
-      }
-      return;
+        bumpChars(1);
+      });
+      rainInp.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          if (rain.running && !rain.over) { pauseRain(true); e.preventDefault(); }
+          return;
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (e.isComposing || e.keyCode === 229) return;
+          e.preventDefault();
+          if (!rain.running || rain.over) { startRain(); return; }
+          if (rain.paused) { resumeRain(); return; }
+          submitRain();
+          rainInp.value = '';
+          const rt = $('rainTyped');
+          if (rt) rt.textContent = '';
+        }
+      });
     }
-
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key.length !== 1) return;
-    e.preventDefault();
-
-    if (view === 'rain') {
-      if (e.key === ' ') { submitRain(); return; }
-      commitRainChar(e.key);
-      renderRainTyped();
-    } else if (view === 'quote' || view === 'major') {
-      judgeOne(view, e.key);
-    }
-  });
 
   /* ── 산성비 ──────────────────────────────────────── */
   const DIFF = {
@@ -1143,7 +1162,6 @@
     modal.open = false;
     $('modalScrim').hidden = true;
     $('modal').hidden = true;
-    $('ime').value = '';
     focusTyping();
   }
 
@@ -1230,7 +1248,7 @@
     sel.innerHTML = '<option value="all">전체 장</option>';
     let list = [];
     if (subj === '실천론') list = ['5장', '6장', '7장', '8장', '9장', '10장', '11장', '12장'];
-    else if (subj === '청문론') list = ['5장', '6장', '7장', '8장', '9장'];
+    else if (subj === '청문론') list = ['5장', '6장', '7장', '8장', '9장', '10장'];
     else if (subj === 'all') list = ['5장', '6장', '7장', '8장', '9장', '10장', '11장', '12장'];
     else list = [];
     list.forEach(function (c) {
@@ -1404,9 +1422,6 @@
         if (!$('sheet').hidden) { closeSheet(); return; }
       }
     }, true);
-
-    /* 보이지 않는 입력칸을 누르면 다시 포커스 */
-    ime.addEventListener('blur', function () { lastValue = ''; });
 
     /* PC 앱: 창이 앞으로 오면 바로 칠 수 있게 */
     if (DESKTOP && DESKTOP.onFocused) {

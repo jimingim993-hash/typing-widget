@@ -110,7 +110,8 @@
 
       <div class="typebar" id="rainBar">
         <span class="typebar-tag">입력</span>
-        <div class="typed" id="rainTyped"><span class="ph">단어를 입력해 보세요</span></div>
+        <input type="text" id="rainInput" class="type-input" placeholder="여기에 단어를 입력하고 Enter 또는 Space" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="산성비 단어 입력">
+        <span id="rainTyped" style="display:none;"></span>
         <span class="keys-hint"><kbd>Enter</kbd> 제거</span>
       </div>
     </section>
@@ -150,7 +151,8 @@
 
       <div class="typebar" id="qBar">
         <span class="typebar-tag">입력</span>
-        <div class="typed" id="qTyped"><span class="ph">클릭하고 문장을 따라 쳐 보세요</span></div>
+        <input type="text" id="qInput" class="type-input" placeholder="여기를 클릭하고 문장을 따라 쳐 보세요" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="힐링 문장 입력">
+        <span id="qTyped" style="display:none;"></span>
         <span class="keys-hint"><kbd>Enter</kbd> 다음</span>
       </div>
     </section>
@@ -194,7 +196,8 @@
 
       <div class="typebar" id="mBar">
         <span class="typebar-tag">입력</span>
-        <div class="typed" id="mTyped"><span class="ph">클릭하고 정의를 따라 쳐 보세요</span></div>
+        <input type="text" id="mInput" class="type-input" placeholder="여기를 클릭하고 정의를 따라 쳐 보세요" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="전공 요점 입력">
+        <span id="mTyped" style="display:none;"></span>
         <span class="keys-hint"><kbd>Enter</kbd> 다음</span>
       </div>
     </section>
@@ -295,7 +298,7 @@
       <button class="btn ghost wide" id="resetStats">타자 기록 지우기</button>
       <p class="set-note">문장 목록은 그대로 두고 시간·점수만 지워요.</p>
     </div>
-    <p class="set-foot">타자 위젯 v<span id="verNum">1.0.0</span> · 지민 님만의 연습장</p>
+    <p class="set-foot">타자 위젯 v<span id="verNum">1.0.1</span> · 지민 님만의 연습장</p>
   </div>
 </aside>
 
