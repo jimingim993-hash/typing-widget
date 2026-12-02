@@ -15,7 +15,7 @@ APP = ROOT
 SHOTS = os.path.join(ROOT, 'screenshots')
 os.makedirs(SHOTS, exist_ok=True)
 
-PORT = 8841
+PORT = 8851
 Handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=APP)
 socketserver.TCPServer.allow_reuse_address = True
 httpd = socketserver.TCPServer(('127.0.0.1', PORT), Handler)
