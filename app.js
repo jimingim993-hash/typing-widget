@@ -8,7 +8,7 @@
   const D = window.TW_DATA;
   const Sfx = window.TW_SFX;
   const DESKTOP = window.typingWidget || null;
-  const APP_VERSION = '1.0.2';
+  const APP_VERSION = '1.0.3';
 
   const $ = function (id) { return document.getElementById(id); };
   const CH = function (t) { return Array.from(String(t)); };
@@ -371,19 +371,8 @@
     if (next && next.classList) next.classList.add('cur');
   }
 
-  function showGhost(kind) {
-    const s = sess[kind];
-    if (!s.target) return;
-    removeGhost(kind);
-    const sp = s.spans[s.pos];
-    if (!sp) return;
-    const g = document.createElement('span');
-    g.className = 'ghost';
-    g.textContent = composingText || '';
-    sp.after(g);
-    s.ghost = g;
-  }
-
+  /* showGhost 는 지웠다 (v1.0.3) — 조합 중 글자를 본문 문장(#qSentence·#mSentence) 안에 끼워 넣어
+     '우리는' 이 '우리는는' 처럼 두 번 보이고 뒤 문장이 밀렸다. 조합 중 글자는 아래 입력창에만 보인다. */
   function removeGhost(kind) {
     const s = sess[kind];
     if (s.ghost) {
