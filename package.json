@@ -1,0 +1,74 @@
+{
+  "name": "typing-widget",
+  "productName": "TypingWidget",
+  "version": "1.0.0",
+  "description": "산성비·힐링 문장·전공 요점, 세 가지 모드로 즐기는 나만의 PC 타자 위젯",
+  "main": "electron/main.js",
+  "author": "김지민",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable nsis --publish never",
+    "pack": "electron-builder --dir",
+    "qa": "python3 tools/qa.py"
+  },
+  "devDependencies": {
+    "electron": "^32.2.7",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.typing.widget",
+    "productName": "TypingWidget",
+    "copyright": "김지민",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "index.html",
+      "styles.css",
+      "app.js",
+      "data.js",
+      "audio.js",
+      "manifest.webmanifest",
+      "sw.js",
+      "icons/icon-192.png",
+      "icons/icon-512.png",
+      "build/icon.png",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "TypingWidget-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "TypingWidget-${version}-portable.${ext}",
+      "requestExecutionLevel": "user"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "타자 위젯",
+      "artifactName": "TypingWidget-Setup-${version}.${ext}"
+    }
+  }
+}

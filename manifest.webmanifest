@@ -1,0 +1,22 @@
+{
+  "name": "타자 위젯 — 지민의 타자 연습",
+  "short_name": "타자 위젯",
+  "description": "산성비·힐링 문장·전공 요점, 세 가지 모드로 즐기는 나만의 타자 위젯",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#f8f1e7",
+  "theme_color": "#f8f1e7",
+  "orientation": "any",
+  "categories": ["education", "productivity", "games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-384.png", "sizes": "384x384", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
