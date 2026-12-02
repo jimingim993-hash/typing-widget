@@ -8,7 +8,7 @@
   const D = window.TW_DATA;
   const Sfx = window.TW_SFX;
   const DESKTOP = window.typingWidget || null;
-  const APP_VERSION = '1.0.1';
+  const APP_VERSION = '1.0.2';
 
   const $ = function (id) { return document.getElementById(id); };
   const CH = function (t) { return Array.from(String(t)); };
@@ -507,7 +507,7 @@
   }
 
     /* 문장 입력창 */
-    function handleSentenceInput(kind, inp, e) {
+    function handleSentenceInput(kind, inp, e, composingNow) {
       const s = sess[kind];
       if (!s || s.done) return;
       const typedVal = inp.value || '';
@@ -519,12 +519,17 @@
 
       let correctCount = 0;
       let errorCount = 0;
+      /* 조합 중인 마지막 글자가 아직 목표와 다르면 그 칸만 '치는 중' (커서가 두 칸에 생기지 않게) */
+      const lastI = typedChars.length - 1;
+      const composingMiss = !!composingNow && lastI >= 0 && typedChars[lastI] !== targetChars[lastI];
 
       for (let i = 0; i < targetChars.length; i++) {
         const sp = s.spans[i];
         if (!sp) continue;
         sp.classList.remove('ok', 'wrong', 'cur');
-        if (i < typedChars.length) {
+        if (composingNow && i === typedChars.length - 1 && typedChars[i] !== targetChars[i]) {
+          sp.classList.add('cur');                 // 아직 조합 중 — 완성되면 판정
+        } else if (i < typedChars.length) {
           if (typedChars[i] === targetChars[i]) {
             sp.classList.add('ok');
             correctCount++;
@@ -532,7 +537,7 @@
             sp.classList.add('wrong');
             errorCount++;
           }
-        } else if (i === typedChars.length) {
+        } else if (i === typedChars.length && !composingMiss) {
           sp.classList.add('cur');
         }
       }
@@ -542,7 +547,9 @@
       s.errors = errorCount;
       s.judged = typedChars.length;
 
-      if (e && e.inputType && e.inputType.indexOf('delete') === 0) {
+      if (composingNow) {
+        /* 조합 중에는 소리·오타 판정을 미룬다 */
+      } else if (e && e.inputType && e.inputType.indexOf('delete') === 0) {
         Sfx.key();
       } else if (typedChars.length > 0) {
         const lastIdx = typedChars.length - 1;
@@ -552,7 +559,7 @@
           Sfx.bad();
         }
       }
-      bumpChars(1);
+      if (!composingNow) bumpChars(1);       // 조합 중 자모마다 세지 않는다
       refreshLive(kind);
       if (typedVal === target && !s.done) {
         finishSentence(kind);
@@ -564,25 +571,23 @@
       if (!inp) return;
       inp.addEventListener('focus', function () { imeFocused = true; updateHint(); });
       inp.addEventListener('blur', function () { imeFocused = false; updateHint(); });
+      /* 한글 조합 중에도 치는 순간마다 바로 판정한다 (v1.0.2)
+         — 예전엔 조합 중인 글자를 문장 줄 안에 끼워 넣어(ghost) 뒤 문장이 옆으로 밀렸고,
+           조합이 끝나야(다음 글자를 시작해야) 판정해 표시가 한 박자씩 늦게 따라왔다 */
       inp.addEventListener('compositionstart', function () {
         composing = true;
         composingText = '';
-        showGhost(kind);
       });
       inp.addEventListener('compositionupdate', function (e) {
         composingText = e.data || '';
-        if (!sess[kind].ghost) showGhost(kind);
-        else sess[kind].ghost.textContent = composingText;
       });
       inp.addEventListener('compositionend', function (e) {
         composing = false;
         composingText = '';
-        removeGhost(kind);
-        handleSentenceInput(kind, inp, e);
+        handleSentenceInput(kind, inp, e, false);
       });
       inp.addEventListener('input', function (e) {
-        if (composing || e.isComposing) return;
-        handleSentenceInput(kind, inp, e);
+        handleSentenceInput(kind, inp, e, composing || !!e.isComposing);
       });
       inp.addEventListener('keydown', function (e) {
         if (e.isComposing || e.keyCode === 229 || composing) return;
