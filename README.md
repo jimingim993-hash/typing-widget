@@ -64,7 +64,7 @@ python3 tools/qa.py     # → screenshots/*.png
 
 - 루트(`index.html`·`styles.css`·`app.js`·`data.js`·`audio.js`·`icons/`) — 화면과 PWA
 - `electron/` — Windows 앱 껍데기(창·항상 위에·투명도·창 위치 기억)
-- `.github/workflows/` — `deploy-pages.yml`(GitHub Pages), `build-windows.yml`(exe 빌드·릴리즈)
+- `.github/workflows/build-windows.yml` — exe 빌드·릴리즈 (웹은 `main` 브랜치 루트에서 GitHub Pages로 바로 배포)
 - `tools/qa.py` — 실제 브라우저에서 한글 IME 조합·모드 전환·기록 저장을 확인하는 검수 스크립트
 
 ### exe 배포
