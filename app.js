@@ -8,7 +8,7 @@
   const D = window.TW_DATA;
   const Sfx = window.TW_SFX;
   const DESKTOP = window.typingWidget || null;
-  const APP_VERSION = '1.0.3';
+  const APP_VERSION = '1.0.4';
 
   const $ = function (id) { return document.getElementById(id); };
   const CH = function (t) { return Array.from(String(t)); };
@@ -555,6 +555,12 @@
       }
     }
 
+    /* 한글 조합 중 누른 엔터/스페이스 (v1.0.4) — 입력기가 '글자 완성'에 먼저 써서 예전엔 그냥 버렸다.
+       기억해 두었다가 조합이 끝나는(compositionend) 순간 처리한다. 그래서 엔터를 두 번 누를 필요가 없다. */
+    const isEnterKey = function (e) { return e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter'; };
+    const isSpaceKey = function (e) { return e.key === ' ' || e.code === 'Space'; };
+    const imeBusy = function (e) { return e.isComposing || e.keyCode === 229 || composing; };
+
     function bindSentenceInput(kind, id) {
       const inp = $(id);
       if (!inp) return;
@@ -570,20 +576,25 @@
       inp.addEventListener('compositionupdate', function (e) {
         composingText = e.data || '';
       });
+      let pendingEnter = false;
+      const doEnter = function () {
+        if (sess[kind].done || inp.value === sess[kind].target) nextSentence(kind);
+      };
       inp.addEventListener('compositionend', function (e) {
         composing = false;
         composingText = '';
         handleSentenceInput(kind, inp, e, false);
+        if (pendingEnter) { pendingEnter = false; doEnter(); }
       });
       inp.addEventListener('input', function (e) {
         handleSentenceInput(kind, inp, e, composing || !!e.isComposing);
       });
       inp.addEventListener('keydown', function (e) {
-        if (e.isComposing || e.keyCode === 229 || composing) return;
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          if (sess[kind].done || inp.value === sess[kind].target) nextSentence(kind);
-        }
+        if (!isEnterKey(e)) return;
+        if (imeBusy(e)) { pendingEnter = true; return; }   // 조합이 끝나면 처리
+        e.preventDefault();
+        pendingEnter = false;
+        doEnter();
       });
     }
 
@@ -595,6 +606,8 @@
       rainInp.addEventListener('focus', function () { imeFocused = true; updateHint(); });
       rainInp.addEventListener('blur', function () { imeFocused = false; updateHint(); });
       rainInp.addEventListener('input', function () {
+        /* 조합 중 스페이스로 단어를 낸 뒤 들어온 빈칸은 지운다 */
+        if (/^\s/.test(rainInp.value || '')) rainInp.value = (rainInp.value || '').replace(/^\s+/, '');
         const v = rainInp.value || '';
         rain.buffer = v.trim();
         const rt = $('rainTyped');
@@ -607,16 +620,27 @@
           if (rain.running && !rain.over) { pauseRain(true); e.preventDefault(); }
           return;
         }
-        if (e.key === 'Enter' || e.key === ' ') {
-          if (e.isComposing || e.keyCode === 229) return;
+        if (isEnterKey(e) || isSpaceKey(e)) {
+          if (imeBusy(e)) { rainPending = true; return; }   // 조합이 끝나면 처리
           e.preventDefault();
-          if (!rain.running || rain.over) { startRain(); return; }
-          if (rain.paused) { resumeRain(); return; }
-          submitRain();
-          rainInp.value = '';
-          const rt = $('rainTyped');
-          if (rt) rt.textContent = '';
+          rainPending = false;
+          rainEnter();
         }
+      });
+      let rainPending = false;
+      const rainEnter = function () {
+        if (!rain.running || rain.over) { startRain(); return; }
+        if (rain.paused) { resumeRain(); return; }
+        rain.buffer = (rainInp.value || '').trim();
+        submitRain();
+        rainInp.value = '';
+        const rt = $('rainTyped');
+        if (rt) rt.textContent = '';
+      };
+      rainInp.addEventListener('compositionstart', function () { composing = true; });
+      rainInp.addEventListener('compositionend', function () {
+        composing = false;
+        if (rainPending) { rainPending = false; rainEnter(); }
       });
     }
 
