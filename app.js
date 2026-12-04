@@ -8,7 +8,7 @@
   const D = window.TW_DATA;
   const Sfx = window.TW_SFX;
   const DESKTOP = window.typingWidget || null;
-  const APP_VERSION = '1.0.4';
+  const APP_VERSION = '1.0.5';
 
   const $ = function (id) { return document.getElementById(id); };
   const CH = function (t) { return Array.from(String(t)); };
@@ -151,6 +151,29 @@
     try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
   }
 
+  /* 버튼·탭·셀렉트를 누르면 브라우저가 그 요소에 포커스를 준다. 같은 클릭 처리 안에서 입력칸으로
+     옮겨도 클릭이 끝나면서 버튼으로 되돌아가고, 모드 화면은 0.18초 동안 visibility가 hidden이라
+     그 사이에는 focus()가 조용히 무시된다. 그래서 화면이 나타날 때까지 잠깐씩 다시 집어 준다. (v1.0.5) */
+  function focusTypingSoon() {
+    if (modal.open || !$('sheet').hidden) return;
+    let tries = 0;
+    const tick = function () {
+      if (modal.open || !$('sheet').hidden) return;
+      const inp = currentInput();
+      if (inp && document.activeElement === inp) return;
+      if (inp) {
+        const vis = getComputedStyle(inp).visibility;
+        if (vis !== 'hidden') {
+          try { inp.focus({ preventScroll: true }); } catch (e) { try { inp.focus(); } catch (e2) {} }
+        }
+      }
+      if (document.activeElement === inp) return;
+      if (++tries > 14) return;
+      setTimeout(tick, 34);
+    };
+    tick();
+  }
+
   function updateHint() {
     const view = currentView();
     const hint = $('sbHint');
@@ -275,6 +298,8 @@
     s.nextTimer = 0;
     s.target = item.text;
     s.pos = 0; s.judged = 0; s.correct = 0; s.errors = 0;
+    s.wrongEver = {};   /* 한 번이라도 틀린 칸 — 지우고 고쳐도 정확도에 남긴다 */
+    s.maxLen = 0;
     s.startAt = 0; s.elapsed = 0; s.done = false; s.ghost = null;
 
     s.spans = renderSentence($(c.sentence), s.target);
@@ -506,7 +531,6 @@
 
       if (!s.startAt && typedVal.length > 0) s.startAt = now();
 
-      let correctCount = 0;
       let errorCount = 0;
       /* 조합 중인 마지막 글자가 아직 목표와 다르면 그 칸만 '치는 중' (커서가 두 칸에 생기지 않게) */
       const lastI = typedChars.length - 1;
@@ -521,7 +545,6 @@
         } else if (i < typedChars.length) {
           if (typedChars[i] === targetChars[i]) {
             sp.classList.add('ok');
-            correctCount++;
           } else {
             sp.classList.add('wrong');
             errorCount++;
@@ -532,9 +555,23 @@
       }
 
       s.pos = Math.min(typedChars.length, targetChars.length);
-      s.correct = correctCount;
       s.errors = errorCount;
-      s.judged = typedChars.length;
+
+      /* 정확도는 '지금 남아 있는 글자'가 아니라 '한 번이라도 틀린 칸'으로 센다.
+         틀렸다가 지우고 고쳐도 정확도에 흔적이 남아야 연습이 된다. (v1.0.5) */
+      if (!s.wrongEver) s.wrongEver = {};
+      if (!composingNow) {
+        const cmpLen = Math.min(typedChars.length, targetChars.length);
+        for (let i = 0; i < cmpLen; i++) {
+          if (typedChars[i] !== targetChars[i]) s.wrongEver[i] = 1;
+        }
+      }
+      if (typedChars.length > (s.maxLen || 0)) s.maxLen = typedChars.length;
+      const judgedLen = Math.min(targetChars.length, Math.max(s.maxLen || 0, typedChars.length));
+      let wrongEver = 0;
+      for (const k in s.wrongEver) { if (Number(k) < judgedLen) wrongEver++; }
+      s.judged = judgedLen;
+      s.correct = Math.max(0, judgedLen - wrongEver);
 
       if (composingNow) {
         /* 조합 중에는 소리·오타 판정을 미룬다 */
@@ -1028,7 +1065,7 @@
 
   function switchView(view) {
     if (view === activeView) {
-      if (view === 'quote' || view === 'major') focusTyping();
+      if (view === 'quote' || view === 'major') focusTypingSoon();
       return;
     }
     if (activeView === 'rain' && rain.running && !rain.paused && !rain.over) {
@@ -1044,7 +1081,7 @@
     $('brandSub').textContent = VIEW_SUB[view] || '';
     if (view === 'quote' || view === 'major') {
       if (!sess[view].target) buildQueue(view, true);
-      focusTyping();
+      focusTypingSoon();
     }
     if (view === 'stats') renderStats();
     updateHint();
@@ -1180,7 +1217,7 @@
     modal.open = false;
     $('modalScrim').hidden = true;
     $('modal').hidden = true;
-    focusTyping();
+    focusTypingSoon();
   }
 
   function saveModal() {
@@ -1345,7 +1382,7 @@
       syncSeg($('rainSet'), 'set', b.dataset.set);
       if (rain.running) { stopRainToMenu(); }
       updateOvBest();
-      focusTyping();
+      focusTypingSoon();
     });
     $('rainDiff').addEventListener('click', function (e) {
       const b = e.target.closest('button');
@@ -1354,7 +1391,7 @@
       $('rainBest').textContent = String(state.stats.rain[b.dataset.diff] || 0);
       if (rain.running) stopRainToMenu();
       updateOvBest();
-      focusTyping();
+      focusTypingSoon();
     });
     $('rainOverlay').addEventListener('click', function (e) {
       const b = e.target.closest('button');
@@ -1379,7 +1416,7 @@
       ui.quoteFilter = b.dataset.filter;
       syncSeg($('qFilter'), 'filter', ui.quoteFilter);
       buildQueue('quote', true);
-      focusTyping();
+      focusTypingSoon();
     });
     $('qAdd').addEventListener('click', function () { openModal('quote'); });
     $('qSkip').addEventListener('click', function () { nextSentence('quote'); });
@@ -1393,11 +1430,11 @@
     $('mSubject').addEventListener('change', function () {
       fillChapters();
       buildQueue('major', true);
-      focusTyping();
+      focusTypingSoon();
     });
     $('mChapter').addEventListener('change', function () {
       buildQueue('major', true);
-      focusTyping();
+      focusTypingSoon();
     });
     $('mAdd').addEventListener('click', function () { openModal('major'); });
     $('mSkip').addEventListener('click', function () { nextSentence('major'); });
@@ -1441,6 +1478,18 @@
       }
     }, true);
 
+    /* 어딘가를 눌러 입력칸 포커스가 풀린 채로 타자를 시작하면, 첫 글자를 놓치더라도
+       바로 입력칸으로 돌아와 다음 글자부터는 들어가게 한다 (v1.0.5) */
+    document.addEventListener('keydown', function (e) {
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (modal.open || !$('sheet').hidden) return;
+      if (!e.key || e.key.length !== 1) return;
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      if (activeView === 'stats') return;
+      focusTyping();
+    }, true);
+
     /* PC 앱: 창이 앞으로 오면 바로 칠 수 있게 */
     if (DESKTOP && DESKTOP.onFocused) {
       DESKTOP.onFocused(function () {
@@ -1471,7 +1520,7 @@
     $('sheet').hidden = true;
     $('sheetScrim').hidden = true;
     if (modal.open) return;
-    focusTyping();
+    focusTypingSoon();
   }
 
   /* ── 시작 ────────────────────────────────────────── */

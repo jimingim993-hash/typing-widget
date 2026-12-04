@@ -1,7 +1,7 @@
 /* 타자 위젯 — 오프라인에서도 열리게 하는 서비스 워커
    평소에는 네트워크에서 최신 파일을 받고(새 배포가 바로 반영), 인터넷이 없을 때만
    캐시로 대신합니다. */
-const CACHE = 'typing-widget-v1.0.4';
+const CACHE = 'typing-widget-v1.0.5';
 const ASSETS = [
   './',
   './index.html',

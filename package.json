@@ -1,7 +1,7 @@
 {
   "name": "typing-widget",
   "productName": "TypingWidget",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "산성비·힐링 문장·전공 요점, 세 가지 모드로 즐기는 나만의 PC 타자 위젯",
   "main": "electron/main.js",
   "author": "김지민",
